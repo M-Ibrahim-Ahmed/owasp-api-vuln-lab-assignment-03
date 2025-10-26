@@ -1,0 +1,35 @@
+Task 1 — Role Escalation aur User Creation Security
+
+VULNERABILITY EXPLANATION:
+Purane code main 2 bare security issues thy:
+1. Koi bhi user register karte waqt apne aap ko ADMIN bana sakta tha ya role escalate kar sakta tha
+2. Passwords plain text main store ho rahe thy, jo ke security risk hai
+
+Files jin main changes ki:
+
+1. UserController.java main:
+   - VULNERABLE CODE: Pehle user jo bhi role ya isAdmin value bhejta tha, directly save ho jati thi
+   - FIXED CODE: CreateUserRequest DTO banaya jo sirf username aur password leta hai
+   - Ab server khud role="USER" aur isAdmin=false set karta hai, client ki value ignore karta hai
+   - Har password ko hash kar ke save karta hai using PasswordEncoder
+
+2. AppUser.java main:
+   - VULNERABLE CODE: Model class main proper control nahi tha role aur isAdmin fields ka
+   - FIXED CODE: Fields ko proper tarike se model main define kiya
+   - Server ki taraf se in fields ko manage karne ka intezam kiya
+
+3. DataSeeder.java main:
+   - VULNERABLE CODE: Test users ke passwords plain text main thy
+   - FIXED CODE: Ab har seeded user ka password hash kar ke store hota hai
+
+Why these changes:
+- Prevent mass-assignment / client-side role escalation by only accepting an explicit request DTO and setting role/admin on server.
+- Hash stored passwords so tests and runtime don’t use plaintext passwords.
+
+Test/verification notes:
+- The test create_user_does_not_allow_role_escalation expects 201 and that the returned JSON does not contain an elevated role or true isAdmin.
+- Run tests: mvn -q test
+
+Small implementation notes / risk:
+- Make sure any JSON payloads in tests/clients no longer rely on sending role/isAdmin; server will override these.
+- If other code expects different JSON fields, update accordingly.

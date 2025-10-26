@@ -1,0 +1,41 @@
+Task 2 — API Endpoints ki Security aur JWT Authentication
+
+VULNERABILITY EXPLANATION:
+Is task main 3 bare masle thy:
+1. API endpoints khule hue thy, koi bhi access kar sakta tha
+2. JWT token ki proper validation nahi thi
+3. Error responses proper nahi thy (401 vs 403)
+
+Main File jis main changes ki:
+
+SecurityConfig.java main:
+- VULNERABLE CODE:
+  * API endpoints par koi authentication nahi thi
+  * JWT token ko proper validate nahi kiya ja raha tha
+  * Error responses generic 500 error de rahe thy
+
+- FIXED CODE:
+  * Har API endpoint ko secure kiya:
+    - Sirf login aur register endpoints ko public rakha
+    - Admin endpoints sirf ADMIN role ke liye restrict kiye
+    - Baki sare /api/** endpoints ko authentication required kar di
+  * JWT Filter add kiya jo:
+    - Har request ke Bearer token ko check karta hai
+    - Token se user role extract karta hai
+    - SecurityContext main proper role set karta hai
+  * Error handling improve ki:
+    - Unauthorized requests ko 401 response
+    - Permission denied ko 403 response
+    - Custom error messages add kiye
+
+Other notes:
+- src/main/resources/application.properties contains JWT secret / TTL values used by SecurityConfig and JwtService. Ensure `app.jwt.secret` is set appropriately for tests.
+- If you want stricter JWT checks (iss/aud), Jwt parsing logic should be extended to validate issuer/audience.
+
+Why these changes:
+- Lock down endpoints and require authentication for /api/** while still allowing login and registration endpoints.
+- Provide consistent 401 and 403 responses for authentication and authorization failures.
+
+How to verify:
+- Run tests: mvn -q test
+- Manually exercise endpoints with/without Authorization header to confirm expected 401/403 behavior.

@@ -1,0 +1,50 @@
+Task 7 - JWT Hardening (Roman-Urdu)
+=================================
+
+Maqsad (goal):
+- JWT-based authentication ko mazboot banana: strong secret, short TTL, issuer/audience claims, aur strict validation.
+
+Kiya badla (what I changed):
+- Secret source:
+  - JWT secret ab environment variable `APP_JWT_SECRET` se prefer kiya jata hai; agar woh maujood na ho to `app.jwt.secret` property fallback karegi.
+  - Is se secrets repo/commits mein accidentally commit hone se bachenge.
+
+- Token structure / issuance (`JwtService`):
+  - Token mein ab `iss` (issuer) aur `aud` (audience) claims include kiye jaate hain (`app.jwt.issuer`/`app.jwt.audience` with sensible defaults).
+  - TTL (time-to-live) property `app.jwt.ttl_ms` ka istemal jari rakha gaya; aap isko chhota rakhein (e.g., 1–5 minutes) for better security.
+
+- Token validation (`SecurityConfig.JwtFilter`):
+  - JWT parsing ab `Keys.hmacShaKeyFor(secret.getBytes(...))` use karta hai (safer usage of io.jsonwebtoken key API).
+  - `requireIssuer(issuer)` aur `requireAudience(audience)` laga diye gaye hain — agar token ka issuer/audience match nahin karta to token reject ho jayega.
+  - Agar token invalid ho (signature mismatch, expired, wrong issuer/audience), filter ab turant HTTP 401 return karta hai with a small JSON error and stops the filter chain.
+
+Files jo update hue:
+- `src/main/java/edu/nu/owaspapivulnlab/service/JwtService.java` (issue now includes iss/aud, secret from env fallback)
+- `src/main/java/edu/nu/owaspapivulnlab/config/SecurityConfig.java` (filter now strictly validates signature, expiry, iss, aud and returns 401 on failure)
+- `src/main/resources/application.properties` (added `app.jwt.issuer` & `app.jwt.audience` defaults)
+- `src/test/java/edu/nu/owaspapivulnlab/AdditionalSecurityExpectationsTests.java` (test `jwt_must_be_valid_and_aud_iss_checked` updated to craft a token that omits iss/aud and ensure it is rejected)
+
+Kaise test karein (commands):
+- Run the JWT validation unit test (only that test):
+  mvn -f "./pom.xml" -Dtest="AdditionalSecurityExpectationsTests#jwt_must_be_valid_and_aud_iss_checked" test
+
+Local env setup for manual testing:
+- Set a strong secret in the environment before running the app/tests if you want to override the default:
+  Windows cmd:
+    setx APP_JWT_SECRET "<very-long-secret-at-least-32-chars>"
+  (Then restart the terminal / IDE so the env var is visible to Maven/IDE.)
+
+Production recommendations (must-read):
+- Use a secret at least 256 bits (for HMAC-SHA) and keep it in a secrets manager or vault (Azure Key Vault, AWS Secrets Manager, HashiCorp Vault).
+- Prefer asymmetric signing (RS/ES) for production if you need key rotation and verifiers without sharing private keys.
+- Keep TTL short (1–5 minutes) and implement refresh tokens with proper revocation.
+- Include `iss` and `aud` claims and validate them strictly as implemented here.
+- Log and monitor repeated token validation failures for potential attacks.
+
+Limitations / Notes:
+- This implementation uses HMAC symmetric keys and a secret read from env/property — adequate for single‑service setups. For multi-service or third‑party verification consider RS/ES keys.
+- If you change TTL to a very short value, clients must support refresh tokens or frequent re-login.
+- Make sure system clocks are synced (NTP) across your servers; clock skew can cause valid tokens to appear expired.
+
+Roman-Urdu Summary:
+- Ab JWTs strong secret (env variable), issuer/audience aur stricter validation ke saath banenge/validate honge. Agar token ka signature, expiry, issuer ya audience match nahin karta to server 401 return karega.

@@ -1,0 +1,53 @@
+Task 4 — Data Exposure Control Using DTOs
+
+VULNERABILITY EXPLANATION:
+Is system main 3 bare security issues thy:
+1. Sensitive data expose ho raha tha (passwords, roles, admin flags)
+2. Entity objects directly API response main ja rahe thy
+3. Extra information leak ho rahi thi jo client ko nahi milni chahiye
+
+CHANGES KI DETAILS:
+
+1. New DTO Classes Add Ki:
+   - UserDTO: Sirf necessary fields expose karta hai
+     * id
+     * username 
+     * email
+     (password, role, isAdmin hide kar diye)
+   
+   - AccountDTO: Sirf necessary fields expose karta hai
+     * id
+     * balance
+     * accountType
+     (ownerUserId aur internal details hide kar di)
+
+2. Mapper Classes Add Ki:
+   - UserMapper: Entity se DTO main convert karta hai
+   - AccountMapper: Entity se DTO main convert karta hai
+
+3. Controllers Update Kiye:
+   - UserController:
+     * getAllUsers(): Ab UserDTO list return karta hai
+     * getUserById(): Ab single UserDTO return karta hai
+     * createUser(): Ab response main UserDTO deta hai
+   
+   - AccountController:
+     * balance(): Ab AccountDTO return karta hai
+     * transfer(): Ab updated AccountDTO return karta hai
+     * mine(): Ab AccountDTO list return karta hai
+
+SECURITY IMPROVEMENTS:
+1. Sensitive data ab fully protected hai:
+   - Passwords kabhi expose nahi hote
+   - Role/admin status client ko nahi dikhta
+   - Internal IDs aur mappings hidden hain
+
+2. Extra Protection:
+   - Entity objects direct API se nahi jate
+   - Har response controlled hai
+   - Sirf necessary data share hota hai
+
+3. Best Practices Follow Ki:
+   - DTO pattern implement kiya
+   - Clear separation of concerns
+   - Data filtering server side par hota hai
