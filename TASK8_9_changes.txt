@@ -1,0 +1,49 @@
+Task 8 — Error Response Sanitization aur Secure Logging
+Task 9 — User Input Validation (Transfers, IBAN, Amounts)
+
+VULNERABILITY EXPLANATION:
+Purane code main 2 bare security issues thy:
+1. Error responses main sensitive information leak ho rahi thi (stack traces, internal messages)
+2. User inputs ki proper validation nahi thi (transfers, amounts, IBAN format)
+
+Files jin main changes ki:
+
+1. GlobalErrorHandler.java main:
+   - VULNERABLE CODE: Exceptions ka response client ko directly bhej deta tha with stack traces
+   - FIXED CODE: 
+     * Centralized error handling implement kiya
+     * Har error ka response sanitized JSON format main convert kiya
+     * Stack traces aur sensitive messages ko remove kiya
+     * Server side proper logging add kiya
+
+2. AccountController.java main:
+   - VULNERABLE CODE: Transfer amounts aur account IDs ki validation nahi thi
+   - FIXED CODE:
+     * TransferRequest DTO create kiya with proper validations
+     * Amount ki minimum (0.01) aur maximum (1000000) limits set ki
+     * Account IDs ko @NotNull aur @Positive se validate kiya
+     * IBAN format ko regex se validate kiya
+
+3. Account.java main:
+   - VULNERABLE CODE: IBAN format ki validation nahi thi
+   - FIXED CODE:
+     * IBAN format ke liye proper regex validation add ki
+     * Conservative pattern use kiya: ^[A-Z]{2}[0-9A-Z]{13,30}$
+
+Why these changes:
+- Prevent sensitive information disclosure through error messages
+- Ensure all user inputs are properly validated before processing
+- Standardize error responses across the application
+- Add proper server-side logging for debugging
+
+Test/verification notes:
+- Error response tests verify 400 status with sanitized JSON format
+- Transfer validation tests check minimum/maximum amounts
+- IBAN format validation tests ensure proper format
+- Run tests: mvn -q test
+
+Small implementation notes / risk:
+- Error responses ab sirf {"error":"Invalid Input","fields":[...]} format main hongi
+- Stack traces sirf server logs main show hongi, client ko nahi
+- Transfer amount 0.01 se 1000000 tak hi accept hogi
+- IBAN format strict validation se kuch valid IBANs reject ho sakte hain
