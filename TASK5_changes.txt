@@ -1,0 +1,74 @@
+Task 5 — Rate Limiting (Brute-force / Abuse Protection)
+
+VULNERABILITY EXPLANATION:
+Is app mein sensitive endpoints (specially login aur register) brute-force attacks aur abuse ke liye vulnerable thay:
+- Agar koi attacker bar-bar login try kare to woh passwords guess kar sakta hai
+- Public register endpoint automated account creation (spam) ka target ban sakta hai
+- Server-side koi limit nahi thi, is se DOS ya credential stuffing asani se ho sakta tha
+
+KIYUN CHANGE KIYA GAYA:
+Purpose: critical endpoints par request frequency control lagana, taki:
+- Brute-force attacks ko slow/stop kia ja sake
+- Automated abuse (signup spam) control ho
+- Overall security posture improve ho
+
+FILES ADDED / CHANGED:
+1) `src/main/java/edu/nu/owaspapivulnlab/config/RateLimitingFilter.java`
+   - Naya filter add kia gaya jo login aur POST /api/users/register request ko limit karta hai.
+   - Implementation: simple in-memory token-bucket style limiter (project ke andar) — 5 requests per 60 seconds per client IP (default).
+   - Agar limit exceed ho to response HTTP 429 (Too Many Requests) aur JSON body: {"error":"Too many requests - rate limit exceeded"}
+   - Filter ko `@Component` aur high `@Order` di gayi taki security filters ke early stage main request block ho jayen.
+
+2) `pom.xml` (temporary attempt / note)
+   - Initially Bucket4j dependency add karne ki koshish hui lekin environment mein dependency resolution issue aya.
+   - Is exercise ke liye external dependency hata kar internal SimpleRateLimiter implementation rakh li gayi.
+   - Agar aap production/cluster-ready solution chahen to wapas Bucket4j + Redis/Distributed cache add karen.
+
+3) `src/test/java/edu/nu/owaspapivulnlab/RateLimitingTests.java`
+   - Ek MockMvc test add kia gaya jo 6 baar login request bhejta hai aur expect karta hai ke 6th request par HTTP 429 aaye.
+   - Test se confirm hota hai ke rate limiter sensitive endpoint par kaam kar raha hai.
+
+WHAT EXACTLY WAS CHANGED:
+- Ek lightweight `SimpleRateLimiter` class use hui jo per-IP tokens maintain karti hai aur time ke saath refill karti hai.
+- `RateLimitingFilter` sirf sensitive endpoints (login aur register POST) ke liye active hai — baki endpoints par filter skip hota hai.
+- Limit exceed par server 429 return karta hai and request chain ko aage nahi bhejta.
+- Unit test added to validate behavior.
+
+HOW THE FIX ADDRESSES THE VULNERABILITY:
+- Brute-force / credential stuffing attempts ko limit kar ke attacker ko slow/stop karta hai.
+- Automated signup spam ko throttle karta hai.
+- Simple in-memory approach immediately effective for single-instance testing and demonstrations.
+
+LIMITATIONS & PRODUCTION NOTES (IMPORTANT):
+- Current implementation is in-memory per application instance. Agar app multiple instances/servers par chal rahi ho to aapko shared store chahiye (Redis/Hazelcast) so rate limits are enforced globally.
+- Recommended production approach:
+  - Use Bucket4j with a Redis-backed buckets implementation or
+  - Use API gateway / reverse proxy (Cloudflare, NGiNX with limit_req, AWS WAF) for rate-limiting at edge
+  - Log rate-limit events and monitor false positives
+- Consider X-Forwarded-For header if app behind reverse proxy (current code uses `request.getRemoteAddr()` which gives proxy IP otherwise). Validate and sanitize that header if you use it.
+- IPv6 / NAT behaviour: per-IP limits may need tuning to avoid blocking many users behind same NAT.
+
+TESTING / HOW TO RUN:
+- Run only the rate-limiting test:
+
+  mvn -Dtest=RateLimitingTests test
+
+- Or run the full related tests (including AdditionalSecurityExpectationsTests):
+
+  mvn -Dtest=AdditionalSecurityExpectationsTests,RateLimitingTests test
+
+- Expected behavior of the `RateLimitingTests`:
+  - First 5 login requests should be successful (2xx).
+  - 6th request should respond 429 Too Many Requests.
+
+TROUBLESHOOTING / TIPS:
+- If tests fail in CI because of timing, increase limiter window or make tests wait a bit between requests.
+- If you want a distributed rate limiter locally for testing, run a Redis instance and switch to a Bucket4j Redis-backed implementation.
+- If you prefer resilience4j or API-GW rate-limiting, those are valid alternatives; Bucket4j is convenient for token-bucket semantics.
+
+SUMMARY (Roman-Urdu):
+- Hum ne `RateLimitingFilter` add kia jo login/register requests ko per-IP base par throttle karta hai.
+- Test `RateLimitingTests` add kia gaya jo verify karta hai ke 6th request par 429 aata hai.
+- Yeh solution demo/test ke liye theek hai; production ke liye distributed store ya gateway-based limiting prefer karein.
+
+
