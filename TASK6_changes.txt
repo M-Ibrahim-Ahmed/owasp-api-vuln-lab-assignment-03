@@ -1,0 +1,40 @@
+Task 6 - Mass Assignment Prevention (Roman-Urdu)
+===============================================
+
+Maqsad (goal):
+- Mass-assignment vulnerabilities se bachna — yani client jo sensitive fields ("role", "isAdmin", etc.) bhejta hai usey server par istemal na hone dena.
+
+Kiya badla (what I changed):
+- Ek explicit request DTO banaya: `UserRegistrationRequest`.
+  - Is DTO mein sirf `username` aur `password` hain. Koi `role` ya `isAdmin` field nahi.
+  - DTO par `jakarta.validation` annotations lagayi gayi: `@NotBlank` aur `@Size` taake server side validation ho.
+- `UserController.createUser` ab `@Valid @RequestBody UserRegistrationRequest` accept karta hai.
+  - Controller server-side par hamesha `user.setRole("USER")` aur `user.setAdmin(false)` set karta hai, aur password ko `PasswordEncoder` se hash karta hai.
+
+Kyoon yeh kaafi hai (why this prevents mass-assignment):
+- Agar client JSON payload mein `role` ya `isAdmin` bheje, woh DTO mein map nahin honge — Spring un fields ko ignore karega. Sirf DTO ke allowed fields (username/password) process honge.
+- Server explicitly role/isAdmin set karta hai, isliye client input kabhi trust nahi hota.
+
+Files jo update hue:
+- `src/main/java/edu/nu/owaspapivulnlab/dto/UserRegistrationRequest.java`  (naya)
+- `src/main/java/edu/nu/owaspapivulnlab/web/UserController.java` (register endpoint ab `@Valid` DTO accept karta hai)
+
+Kaise test karein (commands)
+- Sirf registration test method chalana (Task 6 validation):
+  mvn -Dtest="AdditionalSecurityExpectationsTests#create_user_does_not_allow_role_escalation" test
+
+Kya expect karein
+- Server HTTP 201 return karega.
+- Response JSON mein `role` server-controlled ho ga (null ya "USER") aur `isAdmin` false ho ga.
+
+Limitations / Notes
+- Agar aap validation rules (password minimum length) bohat sakht kar dein (eg. min=8), to puranay tests jo choti values bhejte hain fail kar sakte hain. Test payloads ko update karein agar aap stricter rules lagayen.
+- Yeh per-instance protection hai — agr aap multi-instance deployment mein sensitive operations remote rate-limit, logging aur centralized policy chahte hain, to additional controls (RBAC checks, server-side whitelist of updatable fields) implement karein.
+
+Production tips (recommended)
+- Har write/update endpoint ke liye explicit request DTO use karein.
+- Dont bind request bodies directly to JPA entities.
+- Sanitize and validate all client input server-side.
+
+Roman-Urdu Summary:
+- Ab registration mein client `role`/`isAdmin` bhej kar escalate nahi kar sakta — server sirf allowed fields accept karta hai aur role/isAdmin apne hisaab se assign karta hai.
