@@ -11,6 +11,9 @@ public interface AppUserRepository extends JpaRepository<AppUser, Long> {
     Optional<AppUser> findByUsername(String username);
 
     // VULNERABILITY(API9: Improper Inventory/SQLi exemplar using JPQL concatenation via SpEL workaround in controller)
-    @Query("select u from AppUser u where u.username like %?1% or u.email like %?1%")
+    // NOTE: AppUser model doesn't declare an `email` field. Keep search safe by
+    // only searching on `username` to avoid invalid JPQL that breaks application
+    // context loading during tests.
+    @Query("select u from AppUser u where u.username like %?1%")
     List<AppUser> search(String q);
 }
