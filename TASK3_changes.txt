@@ -1,0 +1,47 @@
+Task 3 — Account Ownership ki Verification aur Error Handling
+
+VULNERABILITY EXPLANATION:
+Is system main 2 bare security issues thy:
+1. Koi bhi user kisi bhi account ki information access kar sakta tha
+2. Error responses clear nahi thy, kya error hai ye samajh nahi ata tha
+
+CHANGES KI DETAILS:
+
+AccountController.java main changes:
+- VULNERABLE CODE:
+  * Balance check karne ke liye sirf account ID chahiye tha
+  * Transfer karne ke liye bhi sirf account IDs chahiye thy
+  * Owner verification koi nahi thi
+
+- FIXED CODE:
+  * Har request par 3 checks:
+    1. User authenticated hai?
+    2. Account exist karta hai?
+    3. Account ka owner wohi user hai?
+  * Agar owner correct nahi to AccessDeniedException throw hoti hai
+  * Naya /mine endpoint add kiya jo sirf user ke apne accounts dikhata hai
+
+DataSeeder.java main changes:
+- Test data add kiya (alice = account 1, bob = account 2)
+- Is se testing proper ho sakti hai:
+  * 404 (account not found) vs 
+  * 403 (account hai lekin access nahi hai)
+
+GlobalErrorHandler.java main changes:
+- AccessDeniedException ko handle karta hai
+- Clear error messages deta hai:
+  * 403 = "Ye account ap ka nahi hai"
+  * 404 = "Account nahi mila"
+  * Proper JSON response format
+
+SECURITY IMPROVEMENTS:
+1. Ab har user sirf apne accounts dekh sakta hai
+2. Doosre ke account ki details dekhne ki koshish par 403 error
+3. Transfer sirf apne accounts se kar sakte hain
+4. Error messages clear hain, kya masla hai samajh ata hai
+
+Testing:
+- AdditionalSecurityExpectationsTests verify karta hai ke:
+  * alice bob ke account (ID=2) ko access nahi kar sakti
+  * 403 error ata hai (unauthorized access)
+- Test run karne ke liye command: mvn -q test
